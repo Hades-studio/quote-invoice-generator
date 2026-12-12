@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>極簡報價單 / 請款單生成器 | Quote &amp; Invoice Generator</title>
+  <style>
+    :root {
+      --bg: #f3f5f8;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --doc-accent: #0f172a;
+      --danger: #dc2626;
+      --paper-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* 頂部操作列 */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+      background: #eff6ff;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 14px;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover {
+      background: #f8fafc;
+      border-color: #cbd5e1;
+    }
+
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    button.danger-ghost {
+      color: var(--danger);
+      border-color: transparent;
+      background: transparent;
+      padding: 6px 8px;
+    }
+
+    button.danger-ghost:hover {
+      background: #fef2f2;
+    }
+
+    /* 主版面：左表單、右 A4 預覽 */
+    .workspace {
+      max-width: 1380px;
+      margin: 24px auto;
+      padding: 0 20px 40px;
+      display: grid;
+      grid-template-columns: minmax(340px, 460px) 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 18px 0 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .section-title:first-child {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: none;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 10px;
+    }
+
+    label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+    }
+
+    input,
+    select,
+    textarea {
+      font: inherit;
+      font-size: 14px;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      background: #ffffff;
+      width: 100%;
+    }
+
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: 2px solid #bfdbfe;
+      border-color: var(--primary);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 64px;
+    }
+
+    .item-row {
+      display: grid;
+      grid-template-columns: 1fr 64px 92px 32px;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .item-header {
+      display: grid;
+      grid-template-columns: 1fr 64px 92px 32px;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    /* 右側 A4 預覽紙張 */
+    .preview-wrap {
+      display: flex;
+      justify-content: center;
+    }
+
+    .paper {
+      width: 100%;
+      max-width: 794px;
+      /* A4 96dpi 寬度參考 */
+      min-height: 1020px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      box-shadow: var(--paper-shadow);
+      padding: 48px 52px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .doc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 24px;
+      border-bottom: 2px solid var(--doc-accent);
+      padding-bottom: 20px;
+    }
+
+    .doc-logo {
+      display: none;
+      max-height: 52px;
+      max-width: 180px;
+      object-fit: contain;
+      margin-bottom: 10px;
+    }
+
+    .doc-type {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--doc-accent);
+      margin: 0;
+    }
+
+    .doc-meta {
+      text-align: right;
+      font-size: 13px;
+      color: #334155;
+    }
+
+    .doc-meta div {
+      margin-bottom: 3px;
+    }
+
+    .parties {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 28px;
+      margin: 26px 0;
+    }
+
+    .party-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--doc-accent);
+      margin-bottom: 6px;
+    }
+
+    .party-name {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .party-info {
+      font-size: 13px;
+      color: #475569;
+      white-space: pre-line;
+    }
+
+    table.doc-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0 24px;
+      font-size: 14px;
+    }
+
+    table.doc-table th {
+      text-align: left;
+      font-size: 12px;
+      color: var(--muted);
+      border-bottom: 1px solid #cbd5e1;
+      padding: 10px 8px;
+    }
+
+    table.doc-table td {
+      padding: 12px 8px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: top;
+    }
+
+    table.doc-table th.num,
+    table.doc-table td.num {
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .totals {
+      margin-left: auto;
+      width: 280px;
+      font-size: 14px;
+    }
+
+    .total-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 0;
+      color: #475569;
+    }
+
+    .total-row.grand {
+      border-top: 2px solid var(--doc-accent);
+      margin-top: 6px;
+      padding-top: 10px;
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--doc-accent);
+    }
+
+    .theme-swatches {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .swatch {
+      width: 26px;
+      height: 26px;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .swatch:hover {
+      transform: scale(1.08);
+    }
+
+    .swatch.active {
+      border-color: #ffffff;
+      box-shadow: 0 0 0 2px var(--text);
+    }
+
+    .logo-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .logo-row input[type="file"] {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 8px;
+      font-size: 12px;
+    }
+
+    .doc-footer {
+      margin-top: 36px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      font-size: 12px;
+      color: #475569;
+    }
+
+    .footer-title {
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 4px;
+    }
+
+    .footer-text {
+      white-space: pre-line;
+    }
+
+    @media (max-width: 980px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+
+      .paper {
+        padding: 28px 22px;
+        min-height: auto;
+      }
+    }
+
+    /* 列印 / 匯出 PDF 時隱藏操作介面，只保留純淨 A4 文件 */
+    @media print {
+      body {
+        background: #ffffff;
+      }
+
+      .topbar,
+      .editor-panel {
+        display: none !important;
+      }
+
+      .workspace {
+        display: block;
+        margin: 0;
+        padding: 0;
+      }
+
+      .paper {
+        border: none;
+        box-shadow: none;
+        max-width: none;
+        width: 100%;
+        min-height: auto;
+        padding: 0;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+
+      @page {
+        size: A4;
+        margin: 16mm;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>極簡報價單 / 請款單生成器</span>
+      <span class="badge">純本機運作・免登入</span>
+    </div>
+    <div class="actions">
+      <button type="button" id="btn-lang">切換語言：中文 / EN</button>
+      <button type="button" id="btn-reset">重設範例資料</button>
+      <button type="button" class="primary" id="btn-print">匯出 / 列印 PDF</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- 左側：編輯表單 -->
+    <section class="panel editor-panel" aria-label="表單編輯區">
+      <div class="section-title">1. 文件設定</div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="docType">文件類型</label>
+          <select id="docType">
+            <option value="quote">報價單 (Quote)</option>
+            <option value="invoice">請款單 (Invoice)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="currency">幣別</label>
+          <select id="currency">
+            <option value="NT$">TWD (NT$)</option>
+            <option value="$">USD ($)</option>
+            <option value="HK$">HKD (HK$)</option>
+            <option value="¥">JPY (¥)</option>
+            <option value="€">EUR (€)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="docNumber">單號</label>
+          <input id="docNumber" type="text" />
+        </div>
+        <div class="field">
+          <label for="issueDate">開立日期</label>
+          <input id="issueDate" type="date" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="dueDate">有效期限 / 付款期限</label>
+        <input id="dueDate" type="date" />
+      </div>
+      <div class="field">
+        <label>文件配色主題</label>
+        <div class="theme-swatches" id="theme-swatches">
+          <button type="button" class="swatch" data-color="#0f172a" style="background:#0f172a" title="商務深墨"></button>
+          <button type="button" class="swatch" data-color="#2563eb" style="background:#2563eb" title="科技藍"></button>
+          <button type="button" class="swatch" data-color="#059669" style="background:#059669" title="質感綠"></button>
+          <button type="button" class="swatch" data-color="#7c3aed" style="background:#7c3aed" title="創意紫"></button>
+          <button type="button" class="swatch" data-color="#b45309" style="background:#b45309" title="暖琥珀"></button>
+        </div>
+      </div>
+
+      <div class="section-title">2. 你的資訊（賣方 / 接案者）</div>
+      <div class="field">
+        <label for="logoUpload">品牌 Logo（選填，僅存於本機瀏覽器）</label>
+        <div class="logo-row">
+          <input id="logoUpload" type="file" accept="image/*" />
+          <button type="button" id="btn-clear-logo" style="display:none;">移除</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="fromName">名稱 / 工作室名稱</label>
+        <input id="fromName" type="text" />
+      </div>
+      <div class="field">
+        <label for="fromInfo">聯絡方式（Email / 電話 / 地址）</label>
+        <textarea id="fromInfo"></textarea>
+      </div>
+
+      <div class="section-title">3. 客戶資訊（買方）</div>
+      <div class="field">
+        <label for="toName">客戶公司 / 姓名</label>
+        <input id="toName" type="text" />
+      </div>
+      <div class="field">
+        <label for="toInfo">客戶聯絡資訊</label>
+        <textarea id="toInfo"></textarea>
+      </div>
+
+      <div class="section-title">4. 服務項目明細</div>
+      <div class="item-header">
+        <span>項目說明</span>
+        <span>數量</span>
+        <span>單價</span>
+        <span></span>
+      </div>
+      <div id="items-editor"></div>
+      <button type="button" id="btn-add-item">+ 新增項目</button>
+
+      <div class="section-title">5. 稅率、折扣與條款</div>
+      <div class="grid-2">
+        <div class="field">
+          <label for="discount">折扣金額</label>
+          <input id="discount" type="number" min="0" step="1" />
+        </div>
+        <div class="field">
+          <label for="taxRate">稅率 (%)</label>
+          <input id="taxRate" type="number" min="0" max="100" step="0.5" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="paymentInfo">收款方式（銀行帳號 / PayPal 等）</label>
+        <textarea id="paymentInfo"></textarea>
+      </div>
+      <div class="field">
+        <label for="notes">備註與條款</label>
+        <textarea id="notes"></textarea>
+      </div>
+    </section>
+
+    <!-- 右側：即時 A4 預覽 -->
+    <section class="preview-wrap" aria-label="文件預覽區">
+      <article class="paper" id="paper">
+        <div>
+          <header class="doc-header">
+            <div>
+              <img id="p-logo" class="doc-logo" alt="Brand Logo" />
+              <h1 class="doc-type" id="p-docType">報價單 QUOTE</h1>
+            </div>
+            <div class="doc-meta">
+              <div><strong id="lbl-num">單號：</strong><span id="p-docNumber"></span></div>
+              <div><strong id="lbl-issue">開立日期：</strong><span id="p-issueDate"></span></div>
+              <div><strong id="lbl-due">有效期限：</strong><span id="p-dueDate"></span></div>
+            </div>
+          </header>
+
+          <section class="parties">
+            <div>
+              <div class="party-label" id="lbl-from">開立單位 / FROM</div>
+              <div class="party-name" id="p-fromName"></div>
+              <div class="party-info" id="p-fromInfo"></div>
+            </div>
+            <div>
+              <div class="party-label" id="lbl-to">客戶 / BILL TO</div>
+              <div class="party-name" id="p-toName"></div>
+              <div class="party-info" id="p-toInfo"></div>
+            </div>
+          </section>
+
+          <table class="doc-table">
+            <thead>
+              <tr>
+                <th id="lbl-desc">項目說明</th>
+                <th class="num" id="lbl-qty">數量</th>
+                <th class="num" id="lbl-price">單價</th>
+                <th class="num" id="lbl-amount">小計</th>
+              </tr>
+            </thead>
+            <tbody id="p-items"></tbody>
+          </table>
+
+          <div class="totals">
+            <div class="total-row">
+              <span id="lbl-subtotal">小計</span>
+              <span id="p-subtotal"></span>
+            </div>
+            <div class="total-row" id="row-discount">
+              <span id="lbl-discount">折扣</span>
+              <span id="p-discount"></span>
+            </div>
+            <div class="total-row" id="row-tax">
+              <span id="lbl-tax">稅額</span>
+              <span id="p-tax"></span>
+            </div>
+            <div class="total-row grand">
+              <span id="lbl-total">總計</span>
+              <span id="p-total"></span>
+            </div>
+          </div>
+        </div>
+
+        <footer class="doc-footer">
+          <div>
+            <div class="footer-title" id="lbl-payment">收款資訊 / Payment Info</div>
+            <div class="footer-text" id="p-paymentInfo"></div>
+          </div>
+          <div>
+            <div class="footer-title" id="lbl-notes">備註與條款 / Notes</div>
+            <div class="footer-text" id="p-notes"></div>
+          </div>
+        </footer>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "minimal_quote_invoice_v1";
+
+    const I18N = {
+      zh: {
+        quoteTitle: "報價單",
+        invoiceTitle: "請款單",
+        num: "單號：",
+        issue: "開立日期：",
+        dueQuote: "有效期限：",
+        dueInvoice: "付款期限：",
+        from: "開立單位 / FROM",
+        to: "客戶 / BILL TO",
+        desc: "項目說明",
+        qty: "數量",
+        price: "單價",
+        amount: "小計",
+        subtotal: "小計",
+        discount: "折扣",
+        tax: "稅額",
+        total: "應付總計",
+        payment: "收款資訊",
+        notes: "備註與條款"
+      },
+      en: {
+        quoteTitle: "QUOTE",
+        invoiceTitle: "INVOICE",
+        num: "No.: ",
+        issue: "Issue Date: ",
+        dueQuote: "Valid Until: ",
+        dueInvoice: "Due Date: ",
+        from: "FROM",
+        to: "BILL TO",
+        desc: "Description",
+        qty: "Qty",
+        price: "Unit Price",
+        amount: "Amount",
+        subtotal: "Subtotal",
+        discount: "Discount",
+        tax: "Tax",
+        total: "Total",
+        payment: "Payment Info",
+        notes: "Notes & Terms"
+      }
+    };
+
+    function createDefaultState() {
+      const today = new Date().toISOString().slice(0, 10);
+      const nextWeek = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+      return {
+        lang: "zh",
+        docType: "quote",
+        currency: "NT$",
+        themeColor: "#0f172a",
+        logoDataUrl: "",
+        docNumber: "QT-202612-001",
+        issueDate: today,
+        dueDate: nextWeek,
+        fromName: "自由接案工作室",
+        fromInfo: "hello@example.com\n+886 912-345-678\n台北市信義區",
+        toName: "範例客戶股份有限公司",
+        toInfo: "王小明 (採購聯絡人)\nclient@company.com",
+        items: [
+          { desc: "一頁式形象網頁設計與切版", qty: 1, price: 12000 },
+          { desc: "表單串接與基本 SEO 設定", qty: 1, price: 3500 }
+        ],
+        discount: 0,
+        taxRate: 0,
+        paymentInfo: "銀行代碼：000 範例銀行\n帳號：1234-5678-9012\n戶名：我的自由接案工作室",
+        notes: "1. 本報價單有效期限為 14 天。\n2. 確認合作後先支付 50% 訂金，交付驗收後支付尾款。"
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.items)) parsed.items = [];
+        return { ...createDefaultState(), ...parsed };
+      } catch {
+        return createDefaultState();
+      }
+    }
+
+    let state = loadState();
+
+    const fieldIds = [
+      "docType", "currency", "docNumber", "issueDate", "dueDate",
+      "fromName", "fromInfo", "toName", "toInfo", "discount", "taxRate",
+      "paymentInfo", "notes"
+    ];
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        // Ignore quota errors if localStorage is full
+      }
+    }
+
+    function resizeImageToDataUrl(file, maxWidth = 400, maxHeight = 160) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("讀取圖片失敗"));
+        reader.onload = () => {
+          if (file.type === "image/svg+xml") {
+            resolve(reader.result);
+            return;
+          }
+          const img = new Image();
+          img.onerror = () => reject(new Error("無法解析圖片格式"));
+          img.onload = () => {
+            const ratio = Math.min(1, maxWidth / img.width, maxHeight / img.height);
+            const width = Math.max(1, Math.round(img.width * ratio));
+            const height = Math.max(1, Math.round(img.height * ratio));
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            canvas.getContext("2d").drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/png"));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function formatMoney(value) {
+      const num = Number(value) || 0;
+      const formatted = num.toLocaleString("en-US", {
+        minimumFractionDigits: state.currency === "NT$" || state.currency === "¥" ? 0 : 2,
+        maximumFractionDigits: 2
+      });
+      return `${state.currency} ${formatted}`;
+    }
+
+    function syncFormInputs() {
+      fieldIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = state[id] ?? "";
+      });
+      if (!state.logoDataUrl) {
+        const logoInput = document.getElementById("logoUpload");
+        if (logoInput) logoInput.value = "";
+      }
+    }
+
+    function renderItemsEditor() {
+      const container = document.getElementById("items-editor");
+      container.replaceChildren();
+
+      state.items.forEach((item, index) => {
+        const row = document.createElement("div");
+        row.className = "item-row";
+
+        const descInput = document.createElement("input");
+        descInput.type = "text";
+        descInput.placeholder = "項目名稱";
+        descInput.value = item.desc;
+        descInput.addEventListener("input", (e) => {
+          state.items[index].desc = e.target.value;
+          saveState();
+          renderPreview();
+        });
+
+        const qtyInput = document.createElement("input");
+        qtyInput.type = "number";
+        qtyInput.min = "0";
+        qtyInput.step = "1";
+        qtyInput.value = item.qty;
+        qtyInput.addEventListener("input", (e) => {
+          state.items[index].qty = Number(e.target.value) || 0;
+          saveState();
+          renderPreview();
+        });
+
+        const priceInput = document.createElement("input");
+        priceInput.type = "number";
+        priceInput.min = "0";
+        priceInput.step = "any";
+        priceInput.value = item.price;
+        priceInput.addEventListener("input", (e) => {
+          state.items[index].price = Number(e.target.value) || 0;
+          saveState();
+          renderPreview();
+        });
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "danger-ghost";
+        delBtn.textContent = "✕";
+        delBtn.title = "刪除";
+        delBtn.addEventListener("click", () => {
+          state.items.splice(index, 1);
+          saveState();
+          renderItemsEditor();
+          renderPreview();
+        });
+
+        row.append(descInput, qtyInput, priceInput, delBtn);
+        container.appendChild(row);
+      });
+    }
+
+    function renderPreview() {
+      const t = I18N[state.lang] || I18N.zh;
+      const accent = state.themeColor || "#0f172a";
+      document.documentElement.style.setProperty("--doc-accent", accent);
+
+      document.querySelectorAll("#theme-swatches .swatch").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.color === accent);
+      });
+
+      const logoEl = document.getElementById("p-logo");
+      const clearLogoBtn = document.getElementById("btn-clear-logo");
+      if (state.logoDataUrl) {
+        logoEl.src = state.logoDataUrl;
+        logoEl.style.display = "block";
+        clearLogoBtn.style.display = "inline-block";
+      } else {
+        logoEl.removeAttribute("src");
+        logoEl.style.display = "none";
+        clearLogoBtn.style.display = "none";
+      }
+
+      document.getElementById("p-docType").textContent =
+        state.docType === "invoice" ? t.invoiceTitle : t.quoteTitle;
+      document.getElementById("lbl-num").textContent = t.num;
+      document.getElementById("lbl-issue").textContent = t.issue;
+      document.getElementById("lbl-due").textContent =
+        state.docType === "invoice" ? t.dueInvoice : t.dueQuote;
+
+      document.getElementById("lbl-from").textContent = t.from;
+      document.getElementById("lbl-to").textContent = t.to;
+      document.getElementById("lbl-desc").textContent = t.desc;
+      document.getElementById("lbl-qty").textContent = t.qty;
+      document.getElementById("lbl-price").textContent = t.price;
+      document.getElementById("lbl-amount").textContent = t.amount;
+      document.getElementById("lbl-subtotal").textContent = t.subtotal;
+      document.getElementById("lbl-discount").textContent = t.discount;
+      document.getElementById("lbl-total").textContent = t.total;
+      document.getElementById("lbl-payment").textContent = t.payment;
+      document.getElementById("lbl-notes").textContent = t.notes;
+
+      document.getElementById("p-docNumber").textContent = state.docNumber;
+      document.getElementById("p-issueDate").textContent = state.issueDate;
+      document.getElementById("p-dueDate").textContent = state.dueDate;
+      document.getElementById("p-fromName").textContent = state.fromName;
+      document.getElementById("p-fromInfo").textContent = state.fromInfo;
+      document.getElementById("p-toName").textContent = state.toName;
+      document.getElementById("p-toInfo").textContent = state.toInfo;
+      document.getElementById("p-paymentInfo").textContent = state.paymentInfo;
+      document.getElementById("p-notes").textContent = state.notes;
+
+      const tbody = document.getElementById("p-items");
+      tbody.replaceChildren();
+
+      let subtotal = 0;
+      state.items.forEach((item) => {
+        const lineTotal = (Number(item.qty) || 0) * (Number(item.price) || 0);
+        subtotal += lineTotal;
+
+        const tr = document.createElement("tr");
+        const tdDesc = document.createElement("td");
+        tdDesc.textContent = item.desc || "-";
+
+        const tdQty = document.createElement("td");
+        tdQty.className = "num";
+        tdQty.textContent = String(Number(item.qty) || 0);
+
+        const tdPrice = document.createElement("td");
+        tdPrice.className = "num";
+        tdPrice.textContent = formatMoney(item.price);
+
+        const tdAmount = document.createElement("td");
+        tdAmount.className = "num";
+        tdAmount.textContent = formatMoney(lineTotal);
+
+        tr.append(tdDesc, tdQty, tdPrice, tdAmount);
+        tbody.appendChild(tr);
+      });
+
+      const discount = Math.max(0, Number(state.discount) || 0);
+      const afterDiscount = Math.max(0, subtotal - discount);
+      const taxRate = Math.max(0, Number(state.taxRate) || 0);
+      const tax = afterDiscount * (taxRate / 100);
+      const total = afterDiscount + tax;
+
+      document.getElementById("p-subtotal").textContent = formatMoney(subtotal);
+
+      const discountRow = document.getElementById("row-discount");
+      discountRow.style.display = discount > 0 ? "flex" : "none";
+      document.getElementById("p-discount").textContent = `- ${formatMoney(discount)}`;
+
+      const taxRow = document.getElementById("row-tax");
+      taxRow.style.display = taxRate > 0 ? "flex" : "none";
+      document.getElementById("lbl-tax").textContent = `${t.tax} (${taxRate}%)`;
+      document.getElementById("p-tax").textContent = formatMoney(tax);
+
+      document.getElementById("p-total").textContent = formatMoney(total);
+    }
+
+    fieldIds.forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("input", (e) => {
+        state[id] = e.target.value;
+        saveState();
+        renderPreview();
+      });
+    });
+
+    document.getElementById("theme-swatches").addEventListener("click", (e) => {
+      const btn = e.target.closest(".swatch");
+      if (!btn) return;
+      state.themeColor = btn.dataset.color;
+      saveState();
+      renderPreview();
+    });
+
+    document.getElementById("logoUpload").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        state.logoDataUrl = await resizeImageToDataUrl(file);
+        saveState();
+        renderPreview();
+      } catch {
+        alert("無法讀取這張圖片，請換一張 PNG、JPG 或 SVG 試試。");
+      }
+    });
+
+    document.getElementById("btn-clear-logo").addEventListener("click", () => {
+      state.logoDataUrl = "";
+      document.getElementById("logoUpload").value = "";
+      saveState();
+      renderPreview();
+    });
+
+    document.getElementById("btn-add-item").addEventListener("click", () => {
+      state.items.push({ desc: "", qty: 1, price: 0 });
+      saveState();
+      renderItemsEditor();
+      renderPreview();
+    });
+
+    document.getElementById("btn-lang").addEventListener("click", () => {
+      state.lang = state.lang === "zh" ? "en" : "zh";
+      saveState();
+      renderPreview();
+    });
+
+    document.getElementById("btn-reset").addEventListener("click", () => {
+      state = createDefaultState();
+      saveState();
+      syncFormInputs();
+      renderItemsEditor();
+      renderPreview();
+    });
+
+    document.getElementById("btn-print").addEventListener("click", () => {
+      window.print();
+    });
+
+    syncFormInputs();
+    renderItemsEditor();
+    renderPreview();
+  </script>
+</body>
+
+</html>
